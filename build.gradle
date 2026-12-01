@@ -41,7 +41,7 @@ loom {
 	)
 }
 
-def lwjglVersion = System.getProperty("os.name").toLowerCase().contains("mac") ? "2.9.1" : "2.9.0"
+def lwjglVersion = System.getProperty("os.name").toLowerCase().contains("mac") ? "2.9.4-nightly-20150209" : "2.9.0"
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -83,17 +83,7 @@ configurations.all {
 }
 
 processResources {
-	def expandedInfo = [
-			"version": project.version,
-			"name": project.name,
-			"btw_version": btw_version,
-			"minecraft_version": minecraft_version,
-			"mod_id": mod_id
-	]
-	inputs.properties expandedInfo
-	filesMatching("fabric.mod.json") {
-		expand expandedInfo
-	}
+	// No token expansion: src/main/resources/fabric.mod.json is BTW-CE's real, fully populated file.
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -105,17 +95,26 @@ java {
 }
 
 jar {
+	// Edited classes/resources from src/ are listed first so they win over BTW_dev.zip's originals.
+	duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 	from sourceSets.main.output.resourcesDir
 	from sourceSets.main.output.classesDirs
+	from(zipTree("build_BTW/BTW_dev/BTW_dev.zip")) {
+		exclude "META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA"
+	}
 	from("LICENSE") {
 		rename { "${it}_${project.archivesBaseName}"}
 	}
 }
 
 loom {
-	sourceCompatibility = JavaVersion.VERSION_17
-	targetCompatibility = JavaVersion.VERSION_17
+	runs {
+		client {
+			vmArgs "-Djava.awt.headless=true"
+		}
+	}
 }
+
 
 tasks.register('copyBtwJar', Copy) {
     def depInter = dependencies.create("maven.modrinth:btwce:${project.btw_version}:intermediary")
